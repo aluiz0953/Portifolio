@@ -248,6 +248,23 @@ export const PROJETOS: Projeto[] = [
     cel: { src: c("captura-advocacia-mobile"), alt: "Exemplo Advogados no celular, com a balança em 3D acima do título" },
   },
   {
+    id: "norte",
+    grupo: "servicos",
+    nome: "Norte",
+    rotulo: "Site, demonstração",
+    resumo: "Um estúdio de arquitetura apresentado sobre o relevo do terreno.",
+    fatos: [["WebGL", "relevo em 3D que segue o cursor"], ["2", "versões, relevo e cidade"], ["Profundidade", "desenhos que fogem do mouse"]],
+    contexto: "Site de demonstração de um estúdio de arquitetura fictício. O estúdio, os projetos e os contatos são inventados.",
+    entrega: "O topo do site, com tela de carregamento, o relevo de um terreno em 3D que reage ao cursor e desenhos técnicos em camadas que se afastam do mouse. A segunda versão troca o relevo por uma cidade de blocos.",
+    tech: ["HTML", "CSS", "JavaScript", "WebGL", "Three.js"],
+    links: [
+      { rotulo: "Abrir site", href: "https://norte-demo.aluiz0953.workers.dev/" },
+      { rotulo: "Versão cidade", href: "https://norte-demo.aluiz0953.workers.dev/cidade/" },
+    ],
+    desk: { src: c("captura-norte"), alt: "Site do Norte: o nome Norte em letras largas sobre o relevo escuro de um terreno, com uma bússola, uma planta baixa e a foto de uma casa" },
+    cel: { src: c("captura-norte-mobile"), alt: "Norte no celular, com as curvas de nível do terreno, a foto de uma casa e o nome Norte embaixo" },
+  },
+  {
     id: "sitefast",
     grupo: "servicos",
     nome: "Site Fast",
