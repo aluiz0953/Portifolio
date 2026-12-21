@@ -28,14 +28,26 @@
   document.querySelector('meta[name="theme-color"][media]').remove();
   document.querySelector('meta[name="theme-color"]').content = dark ? '#0E0E11' : '#EEECE6'; // tokens paper (dark / claro)
   // estado de movimento pausado e consulta de mídia que respeita a pausa
-  const pausado = (() => { try { return localStorage.getItem('movimento') === 'pausado'; } catch { return false; } })();
+  // a escolha feita no site ('pausado' ou 'ativo') vale mais que o ajuste do aparelho; sem escolha, vale o aparelho
+  let escolha = null; try { escolha = localStorage.getItem('movimento'); } catch {}
   const sistema = matchMedia('(prefers-reduced-motion: reduce)');
-  window.movPausado = pausado;
-  const marca = () => d.classList.toggle('parado', window.movPausado || sistema.matches);
-  marca(); sistema.addEventListener('change', marca);
-  // igual a matchMedia, mas com a pausa do site valendo como movimento reduzido
+  const aplica = () => {
+    window.movPausado = escolha ? escolha === 'pausado' : sistema.matches;
+    d.classList.toggle('parado', window.movPausado); d.classList.toggle('anda', !window.movPausado);
+    d.classList.toggle('pede-calma', sistema.matches && !escolha); // mostra o convite do hero
+  };
+  aplica();
+  const avisa = () => { aplica(); dispatchEvent(new Event('movimento')); };
+  sistema.addEventListener('change', avisa);
+  window.escolheMov = pausar => {
+    escolha = pausar === sistema.matches ? null : pausar ? 'pausado' : 'ativo';
+    try { if (escolha) localStorage.setItem('movimento', escolha); else localStorage.removeItem('movimento'); } catch {}
+    avisa();
+  };
+  // igual a matchMedia, mas o trecho de movimento reduzido segue o estado do site, e não o do aparelho
   window.midia = q => {
-    const mq = matchMedia(q), alvo = new EventTarget(), le = () => window.movPausado && /reduced-motion/.test(q) ? /reduce\)/.test(q) : mq.matches;
+    const pede = q.match(/\(prefers-reduced-motion:\s*([\w-]+)\)/), mq = matchMedia(pede ? q.replace(pede[0], '(min-width:0px)') : q);
+    const alvo = new EventTarget(), le = () => mq.matches && (!pede || window.movPausado === (pede[1] === 'reduce'));
     let antes = le(); const confere = () => { const v = le(); if (v !== antes) { antes = v; alvo.dispatchEvent(new Event('change')); } };
     mq.addEventListener('change', confere); addEventListener('movimento', confere);
     Object.defineProperty(alvo, 'matches', { get: le }); return alvo;
@@ -257,6 +269,10 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance}
 .lede{font-size:clamp(var(--fs-lg),1.7vw,var(--fs-xl));line-height:var(--leading-body);max-width:30ch;margin:var(--s8) 0 var(--s12)}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s4) var(--s8)}
 .hero-meta{margin:var(--s8) 0 0;font-size:15px;color:var(--muted)}
+/* só aparece quando o aparelho pede menos movimento e a pessoa ainda não escolheu */
+.mov-convite{display:none;align-items:center;gap:var(--s2);min-height:48px;margin:0;padding:0 var(--s2) 0 0;border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font:600 15px/1.4 var(--body);cursor:pointer}
+.mov-convite svg{width:20px;height:20px;color:var(--accent-text)}
+.pede-calma .mov-convite{display:inline-flex}
 /* abertura pela rolagem e paralaxe por profundidade; --e (1 = fora, 0 = no lugar) anima a entrada sem sobrescrever transform */
 .layers{grid-column:8 / span 5;grid-row:1;position:relative;aspect-ratio:4/5;align-self:center;
   --gx:0;--gy:0;--sp:0;--spread:1;transform-style:preserve-3d;
@@ -468,7 +484,7 @@ html[data-vt="filtro"]::view-transition-new(work-16):only-child{animation:layer-
    --tx/--ty (-1 a 1) e --on (0 a 1); a figure fica livre para a cascata da grade, que limpa os próprios estilos inline. */
 .work{--giro:5deg}
 .work:is([data-forma="T1"],[data-forma="t2"],[data-forma="D1"],[data-forma="d2"],[data-forma="S1"]){--giro:3.5deg}
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+@media (hover:hover) and (pointer:fine){
   .work figure{transform:perspective(1100px) translateZ(calc(var(--on,0) * 14px)) rotateX(calc(var(--ty,0) * -1 * var(--giro))) rotateY(calc(var(--tx,0) * var(--giro)));
     box-shadow:calc(var(--on,0) * 10px) calc(var(--on,0) * 18px) 36px -8px color-mix(in srgb,var(--sombra-3d) calc(var(--on,0) * 100%),transparent)}
   .work figure :is(img,.onda){transform:scale(calc(1 + var(--on,0) * .04)) translate(calc(var(--tx,0) * -8px),calc(var(--ty,0) * -4px))}
@@ -484,7 +500,7 @@ html[data-vt="filtro"]::view-transition-new(work-16):only-child{animation:layer-
     box-shadow:calc(6px + var(--on,0) * 8px) calc(12px + var(--on,0) * 14px) calc(24px + var(--on,0) * 12px) -4px var(--sombra-3d),0 2px 6px color-mix(in srgb,var(--stage) 16%,transparent)}
   .work.duas-telas:has(h3 a:focus-visible) .celular{transform:perspective(1100px) translateZ(44px);box-shadow:14px 26px 36px -4px var(--sombra-3d),0 2px 6px color-mix(in srgb,var(--stage) 16%,transparent);transition:transform var(--base) var(--ease),box-shadow var(--base) var(--ease),translate var(--slow) var(--ease),opacity var(--base) var(--ease)}
 }
-@media (hover:none) and (prefers-reduced-motion:no-preference){.work .corpo > :is(figure,.moldura){transition:transform var(--fast) var(--ease)}.work:active:not(:has(.extra:active)) .corpo > :is(figure,.moldura){transform:scale(.98)}}
+@media (hover:none){.work .corpo > :is(figure,.moldura){transition:transform var(--fast) var(--ease)}.anda .work:active:not(:has(.extra:active)) .corpo > :is(figure,.moldura){transform:scale(.98)}}
 /* legenda (captura 16 px, textos 8 px), seta de nova aba e links extras com a linha que se desenha e se recolhe */
 .work .corpo{gap:var(--s2)}
 .work figure{margin-bottom:var(--s2)}
@@ -658,7 +674,7 @@ html[data-vt="filtro"]::view-transition-new(cursor){animation:none}
 }
 /* dica só aparece na cena montada em toque. */
 .stack-hint{display:none}
-@media (max-width:860px) and (hover:none) and (prefers-reduced-motion:no-preference){
+@media (max-width:860px) and (hover:none){
   .cena-on .viva.montada:not(.interagiu) .stack-hint{display:block;position:absolute;top:80px;left:0;right:0;margin:0;color:var(--stage-muted);font-size:15px;line-height:1.3;text-wrap:balance}
 }
 @media print{.stack-hint{display:none !important}}
@@ -919,13 +935,12 @@ html.parado{scroll-behavior:auto}
 .parado .statement .w{--on:1 !important}.parado .facts div{--fio:1 !important}
 .parado .foot-layer{--fp:1 !important}.parado .foot-top{--open:0 !important}
 .parado :is(.btn:not(#copy),.hero-fast,.work h3,.work .extra,.negocio a,.channels li,.foot-top-label) svg:not(.check){transform:none!important}
-/* fallback sem JS e esconde o botão quando o sistema já reduz movimento */
+/* aparelho com movimento reduzido e sem JS; com JS, quem decide é .parado ou .anda */
 @media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{transition:none!important;animation:none!important}
-  .pilha-track{height:auto}.pilha-sticky{position:static}
-  .mov-btn{display:none!important}
-  :is(.btn:not(#copy),.hero-fast,.work h3,.work .extra,.negocio a,.channels li,.foot-top-label) svg:not(.check){transform:none!important}
+  html:not(.anda){scroll-behavior:auto}
+  html:not(.anda) :is(*,*::before,*::after){transition:none!important;animation:none!important}
+  html:not(.anda) .pilha-track{height:auto}html:not(.anda) .pilha-sticky{position:static}
+  html:not(.anda) :is(.btn:not(#copy),.hero-fast,.work h3,.work .extra,.negocio a,.channels li,.foot-top-label) svg:not(.check){transform:none!important}
 }
 /* alto contraste do Windows (forced-colors) e preferência por mais contraste (prefers-contrast) */
 @media (forced-colors:active){
@@ -993,7 +1008,7 @@ html.parado{scroll-behavior:auto}
 </style>
 <!-- sem script, só ficam os caminhos que funcionam. -->
 <noscript><style>
-.lang,.theme-btn,.mov-btn,.tools,.filters,#copy,#menu-btn,.contact form,.abre{display:none!important}
+.lang,.theme-btn,.mov-btn,.mov-convite,.tools,.filters,#copy,#menu-btn,.contact form,.abre{display:none!important}
 .channels ul{grid-column:1/-1}.pilha-track{height:auto}.pilha-sticky{position:static}@media(min-width:861px){.pilha-sticky{overflow:clip}.pilha-copy{align-self:start;position:sticky;top:120px}}
 .work figure img{text-indent:var(--s4);line-height:3}
 @media(max-width:960px){.top{position:relative}.top .wrap{height:auto;flex-wrap:wrap;gap:0}.nav{display:flex;order:5;width:100%;justify-content:space-between;gap:0}.nav a{min-height:48px;font-size:clamp(13px,3.8vw,15px)}html{scroll-padding-top:0}main>section{scroll-margin-top:0!important}}
@@ -1074,6 +1089,7 @@ html.parado{scroll-behavior:auto}
         <a class="btn btn-accent btn-lg magnetic" href="#contato"><span class="ima"><span data-i18n="cta">Fale comigo</span>
           <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 5l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span></a>
         <a class="link" href="#projetos" data-i18n="ver17">Ver os 16 projetos</a>
+        <button class="mov-convite" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5.5 18.5 12 8 18.5z"/></svg><span data-i18n="mov.convite">Ativar animações e 3D</span></button>
       </div>
       <p class="hero-meta" data-i18n="local">Santos Dumont, MG · estudante de Ciências da Computação na Uninter</p>
     </div>
@@ -1548,26 +1564,19 @@ themeBtns.forEach(b => b.addEventListener('click', () => {
 temaSys.addEventListener('change', pintaTema); pintaTema();
 
 // botão "Pausar movimento" (WCAG 2.2.2)
-const movSys = matchMedia('(prefers-reduced-motion: reduce)');
-const movBtns = [...document.querySelectorAll('.mov-btn')];
+const movBtns = [...document.querySelectorAll('.mov-btn')], movConvite = document.querySelector('.mov-convite');
 const movSecoes = ['topo', 'projetos', 'pilha', 'sobre', 'contato'].map(id => document.getElementById(id));
 const pintaMov = () => movBtns.forEach(b => { b.hidden = false; b.setAttribute('aria-pressed', window.movPausado); });
-movBtns.forEach(b => b.addEventListener('click', () => {
+[...movBtns, movConvite].forEach(b => b.addEventListener('click', () => {
   const onde = movSecoes.findLast(s => s.getBoundingClientRect().top <= 73) || movSecoes[0];
   const { top: topAntigo, height: altAntiga } = onde.getBoundingClientRect();
-  window.movPausado = !window.movPausado;
-  try {
-    if (window.movPausado) localStorage.setItem('movimento', 'pausado');
-    else localStorage.removeItem('movimento');
-  } catch {}
-  root.classList.toggle('parado', window.movPausado || movSys.matches);
-  dispatchEvent(new Event('movimento'));
-  pintaMov();
+  window.escolheMov(!window.movPausado);
+  if (b === movConvite) (movBtns.find(m => m.offsetParent) || document.getElementById('menu-btn')).focus({ preventScroll: true }); // o convite some: o foco vai para onde se pausa de novo
   const rNovo = onde.getBoundingClientRect();
   const alvo = rNovo.height < altAntiga ? Math.max(topAntigo, Math.min(0, innerHeight - rNovo.height)) : topAntigo; // só corrige a seção que encolheu (a pilha), e sem cortar o título dela
   window.scrollBy({ top: rNovo.top - alvo, behavior: 'instant' });
 }));
-pintaMov();
+addEventListener('movimento', pintaMov); pintaMov();
 
 // navegação ativa
 const links = [...document.querySelectorAll('.nav a, .sheet nav a')];
@@ -2011,6 +2020,7 @@ const I18N = {
     'p13.d': 'A cinema streaming service with weekly curation.', 'p13.m': `Landing page · demo · <span class="flag">${NA}</span> · React · Vite`,
     'p14.d': 'A law firm that explains each step of its service.', 'p14.m': `Website · demo · <span class="flag">${NA}</span>`,
     'p15.d': 'An architecture studio presented over the terrain’s relief.', 'p15.m': `Website · demo · <span class="flag">${NA}</span> · WebGL`,
+    'mov.convite': 'Turn on motion and 3D',
     'hero.fast': 'My business: it shows you a preview of the site before charging.',
     'p16.d': 'A website service that shows you the preview before charging.', 'p16.m': 'My own business · Service site · HTML · CSS',
     'pilha.t': 'From data to motion.',
